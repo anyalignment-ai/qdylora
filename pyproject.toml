@@ -1,0 +1,80 @@
+[project]
+name = "qdylora"
+version = "0.1.0"
+description = "Hardware-adaptive NVFP4/FP8/BF16 nested-rank LoRA (qDyLoRA): train once, export standalone PEFT adapters at every prefix rank."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Jake Mannix" },
+]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+keywords = ["lora", "dylora", "peft", "nvfp4", "fp8", "blackwell", "triton", "gemma4", "qwen", "tinker", "modal"]
+
+[project.urls]
+Homepage = "https://github.com/anyalignment-ai/qdylora"
+Repository = "https://github.com/anyalignment-ai/qdylora"
+Issues = "https://github.com/anyalignment-ai/qdylora/issues"
+dependencies = [
+    "jinja2>=3.1,<4",
+    "peft>=0.17,<1",
+    "safetensors>=0.5,<1",
+    "torch>=2.8,<3",
+    "transformers>=5.3,<6",
+]
+
+[project.optional-dependencies]
+qwen-gdn = [
+    "flash-linear-attention>=0.4",
+]
+modal = [
+    "modal>=1.0,<2",
+    "huggingface_hub>=0.28",
+]
+wandb = [
+    "wandb>=0.19,<1",
+]
+tinker = [
+    "tinker>=0.23",
+]
+
+[project.scripts]
+qdylora = "qdylora.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qdylora"]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.15,<2.0",
+    "pytest>=8.0,<9.0",
+    "ruff>=0.11,<1.0",
+    "tokenizers>=0.21,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+disallow_untyped_calls = false
+ignore_missing_imports = true
+files = ["src/qdylora"]

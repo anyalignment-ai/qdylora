@@ -1,0 +1,67 @@
+"""qDyLoRA: Hardware-adaptive NVFP4/FP8/BF16 nested-rank LoRA."""
+
+from .fused import (
+    AUTO,
+    BF16,
+    FP8,
+    NVFP4,
+    FusedModelBase,
+    FusedOptions,
+    get_fused_model_cls,
+    register_fused_model,
+    registered_model_types,
+    resolve_precision,
+)
+from .peft import (
+    ALL_PROJ,
+    DEFAULT_LEVELS,
+    EXPERT_PROJ,
+    QDYLORA_VERSION,
+    AdamHyper,
+    LoraModule,
+    MaskedAdamW,
+    RankGate,
+    RankSampler,
+    export_prefixes,
+    load_base_model,
+    merge_adapter,
+    rank_levels,
+    wrap_model,
+)
+from .trainer import FusedEngine, HfEngine, NestedConfig, build_engine, plan_only, run_nested
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "ALL_PROJ",
+    "AUTO",
+    "AdamHyper",
+    "BF16",
+    "DEFAULT_LEVELS",
+    "EXPERT_PROJ",
+    "FP8",
+    "FusedEngine",
+    "FusedModelBase",
+    "FusedOptions",
+    "HfEngine",
+    "LoraModule",
+    "MaskedAdamW",
+    "NVFP4",
+    "NestedConfig",
+    "QDYLORA_VERSION",
+    "RankGate",
+    "RankSampler",
+    "__version__",
+    "build_engine",
+    "export_prefixes",
+    "get_fused_model_cls",
+    "load_base_model",
+    "merge_adapter",
+    "plan_only",
+    "rank_levels",
+    "register_fused_model",
+    "registered_model_types",
+    "resolve_precision",
+    "run_nested",
+    "wrap_model",
+]
