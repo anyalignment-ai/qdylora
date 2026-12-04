@@ -15,11 +15,6 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 keywords = ["lora", "dylora", "peft", "nvfp4", "fp8", "blackwell", "triton", "gemma4", "qwen", "tinker", "modal"]
-
-[project.urls]
-Homepage = "https://github.com/anyalignment-ai/qdylora"
-Repository = "https://github.com/anyalignment-ai/qdylora"
-Issues = "https://github.com/anyalignment-ai/qdylora/issues"
 dependencies = [
     "jinja2>=3.1,<4",
     "peft>=0.17,<1",
@@ -27,6 +22,11 @@ dependencies = [
     "torch>=2.8,<3",
     "transformers>=5.3,<6",
 ]
+
+[project.urls]
+Homepage = "https://github.com/anyalignment-ai/qdylora"
+Repository = "https://github.com/anyalignment-ai/qdylora"
+Issues = "https://github.com/anyalignment-ai/qdylora/issues"
 
 [project.optional-dependencies]
 qwen-gdn = [
