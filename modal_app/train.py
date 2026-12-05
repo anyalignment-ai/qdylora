@@ -13,7 +13,7 @@ Quickstart examples (requires ``pip install "qdylora[modal]"`` or ``uv run --ext
     modal run modal_app/train.py --action render --model gemma4-a4b --local-source sft.jsonl --data train.jsonl
 
     # 4. Launch qDyLoRA on whichever GPU is available first (B300 -> B200 -> H200 -> H100), auto-selecting
-    #    NVFP4 on Blackwell (B300/B200) or FP8 on Hopper (H200/H100), and exporting ranks 1, 2, 4, 8, 16!
+    #    NVFP4 on B300/B200 or FP8 on H200/H100, and exporting ranks 1, 2, 4, 8, 16
     modal run modal_app/train.py --action train --model gemma4-a4b --experts --data train.jsonl --run my-gemma-run
     modal run modal_app/train.py --action train --model qwen3.8-27b --data train.jsonl --run my-qwen-run --gpu B300
 """

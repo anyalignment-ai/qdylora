@@ -2,7 +2,7 @@
 
 Standard ``torch.optim.AdamW`` updates every parameter element on every step: even when a rank component has zero
 gradient, momentum carries earlier updates forward, decoupled weight decay shrinks the weights, and the global
-step counter advances bias correction. ``MaskedAdamW`` updates **only** the ``active`` slice of the rank axis:
+step counter advances bias correction. ``MaskedAdamW`` updates only the ``active`` slice of the rank axis:
 
 * ``m``, ``v``, and the weights of inactive components ``~active`` are completely untouched;
 * each rank component ``r in [0, R)`` maintains its own integer step clock ``steps[r]`` for bias correction

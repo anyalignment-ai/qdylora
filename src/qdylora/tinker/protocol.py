@@ -6,18 +6,18 @@ Tinker exposes a remote stateful LoRA training loop built around three RPC primi
 3. ``optim_step(adam_params)``
 4. ``save_weights_for_sampler(...)`` / ``save_state(...)``
 
-To support prefix-invariant nested-rank LoRA natively in Tinker with **zero overhead to standard fixed-rank runs**,
-only three minimal protocol extensions are needed on the worker side:
+To support prefix-invariant nested-rank LoRA in Tinker without changing fixed-rank runs,
+three worker-side fields are needed:
 
-1. **Forward/Backward Active Prefix (`active_rank: int | None`)**:
-   - Keep LoRA scaling **constant at ``alpha / R``** (never ``alpha / active_rank``!).
+1. Forward/Backward active prefix (`active_rank: int | None`):
+   - Keep LoRA scaling constant at ``alpha / R`` (rather than ``alpha / active_rank``).
    - Mask rank components ``[active_rank, R)`` to zero in ``lora_A`` (2D projections and 3D MoE expert stacks).
-2. **Masked AdamW (`active_ranks: tuple[bool, ...] | None`)**:
-   - Update ``m``, ``v``, decoupled weight decay, and bias-correction step counters ``steps[r]`` **only** where
+2. Masked AdamW (`active_ranks: tuple[bool, ...] | None`):
+   - Update ``m``, ``v``, decoupled weight decay, and bias-correction step counters ``steps[r]`` only where
      ``active_ranks[r]`` is ``True``; compute gradient clipping norm in FP64 over ``active_ranks`` only.
-3. **Prefix Sampler/Adapter Export (`prefix_rank: int | None`)**:
+3. Prefix sampler/adapter export (`prefix_rank: int | None`):
    - Slice ``A[:r]`` and ``B[:, :r] * (alpha / R)`` (or 3D expert-major / rank-major equivalents) and write
-     ``lora_alpha = r``, yielding a standard standalone rank-``r`` LoRA checkpoint for vLLM/SGLang/Tinker samplers!
+     ``lora_alpha = r``, producing a standard rank-``r`` LoRA checkpoint for vLLM/SGLang/Tinker samplers.
 """
 
 from __future__ import annotations

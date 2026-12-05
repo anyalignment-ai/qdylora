@@ -1,32 +1,32 @@
-# Offering Native Nested-Rank LoRA (`qDyLoRA`) to ThinkingMachines / Tinker
+# Nested-Rank LoRA (`qDyLoRA`) in ThinkingMachines / Tinker
 
-Tinker's hosted training API (`create_lora_training_client` -> `forward_backward` -> `optim_step` -> `save_weights_for_sampler`) keeps LoRA factor tensors and AdamW moments resident on ThinkingMachines' GPU workers. Because rank truncation and optimizer moment masking happen *inside* the worker's forward/backward and optimizer kernels, DyLoRA cannot be emulated purely from the client SDK without worker support—yet adding it natively to Tinker's worker takes **~120 lines of code** and gives Tinker users an entire Pareto frontier of standalone adapters (`r=1, 2, 4, 8, 16, 32`) from a **single** SFT or RLVR run!
+Tinker's training lifecycle (`create_lora_training_client` -> `forward_backward` -> `optim_step` -> `save_weights_for_sampler`) keeps LoRA factor tensors and AdamW moments on the worker GPUs. Because rank truncation and moment masking happen inside the worker's forward/backward and optimizer steps, nested-rank LoRA cannot be implemented purely on the client side, but requires ~120 lines of worker changes to train and export multiple prefix ranks (`r=1, 2, 4, 8, 16, ...`) from one SFT or RLVR session.
 
-`src/qdylora/tinker/` provides the complete wire specification, client schedule driver, and a tested drop-in worker reference implementation (`TinkerWorkerRuntime`).
+`src/qdylora/tinker/` contains the wire types, client schedule driver, and a reference worker runtime (`TinkerWorkerRuntime`).
 
-## The Three Minimal Worker Changes
+## Worker Changes
 
-Assume a session is created at maximum rank $R$ (`create_lora_training_client(base_model=..., rank=R)`):
+Assume a session is initialized at maximum rank $R$ (`create_lora_training_client(base_model=..., rank=R)`):
 
 ### 1. `forward_backward`: Constant-Scale Prefix Mask (`active_rank: int | None`)
-- Keep the LoRA scaling factor **constant at $\alpha / R$** across all steps (never $\alpha / b$, which breaks prefix invariance across ranks!).
-- When `active_rank = b < R` is passed on `ForwardBackwardRequest`:
-  - **2D projections (`A: [R, in]`, `B: [out, R]`):** Either slice `A[:b]` and `B[:, :b]` for the microbatch's LoRA GEMMs (which also cuts LoRA FLOPs proportionally to $b / R$, as `qdylora.fused.GroupLinear.refresh(b)` does!) or mask the $R$-dim intermediate code `x @ A.T` by `(arange(R) < b)`.
-  - **3D MoE expert stacks (`A: [E, R, in]`, `B: [E, out, R]`):** Slice `A[:, :b, :]` and `B[:, :, :b]` (padded to a multiple of 8 in `bf16` if using `grouped_mm` for 16-byte alignment; see `src/qdylora/fused/experts.py`).
+- Keep the LoRA scaling factor constant at $\alpha / R$ across all steps (rather than $\alpha / b$, which makes prefix weights depend on the active rank).
+- When `active_rank = b < R` is set on `ForwardBackwardRequest`:
+  - 2D projections (`A: [R, in]`, `B: [out, R]`): Either slice `A[:b]` and `B[:, :b]` for the microbatch's LoRA GEMMs (reducing LoRA FLOPs proportionally to $b / R$, as in `qdylora.fused.GroupLinear.refresh(b)`) or mask `x @ A.T` by `(arange(R) < b)`.
+  - 3D MoE expert stacks (`A: [E, R, in]`, `B: [E, out, R]`): Slice `A[:, :b, :]` and `B[:, :, :b]` (padded to a multiple of 8 in `bf16` when using `grouped_mm` for 16-byte alignment; see `src/qdylora/fused/experts.py`).
 
 ### 2. `optim_step`: Per-Component `MaskedAdamW` (`active_mask: list[bool] | None`)
-- Standard AdamW corrupts inactive components $[b, R)$ even when their gradient is zero because momentum $m$ is non-zero from prior full-rank steps, weight decay $\lambda W$ shrinks inactive weights, and a scalar step counter $t$ mis-scales bias correction $1 - \beta^t$.
-- Replace the worker's LoRA AdamW step with `MaskedAdamW` (`src/qdylora/peft/optim.py` + 2-kernel Triton `src/qdylora/peft/_optim_triton.py`):
-  - Maintain a vector `steps: int64[R]` (8 bytes × $R$ per session).
-  - Compute FP64 gradient clipping norm strictly over `active_mask`.
-  - Increment `steps[active_mask] += 1` and update `p`, `m`, `v` **only** where `active_mask[r]` is `True`.
+- Unmasked AdamW perturbs inactive components $[b, R)$ even when their gradient is zero: momentum $m$ carries over from earlier steps, decoupled weight decay shrinks inactive weights, and a scalar step counter $t$ advances bias correction $1 - \beta^t$.
+- Replace the worker's LoRA AdamW update with `MaskedAdamW` (`src/qdylora/peft/optim.py` + 2-kernel Triton `src/qdylora/peft/_optim_triton.py`):
+  - Track a vector `steps: int64[R]` per session.
+  - Compute FP64 gradient clipping norm over `active_mask` only.
+  - Increment `steps[active_mask] += 1` and update `p`, `m`, `v` only where `active_mask[r]` is true.
   - Supports both prefix updates (`active_mask = [0..b)`) and the `frozen_lower` block-coordinate variant (`active_mask = [prev_level..b)`).
 
 ### 3. `save_weights_for_sampler`: Prefix Slicing (`prefix_rank: int | None`)
-- When `prefix_rank = r` is requested (or `prefix_ranks = [1, 2, 4, 8, 16]` in batch):
+- When `prefix_rank = r` is requested:
   - Export `A_r = A[:r]` and `B_r = B[:, :r] * (alpha / R)` with `r = lora_alpha = r`.
-  - Every exported sampler artifact is an **ordinary fixed-rank LoRA adapter**—Tinker's vLLM/sampling fleet requires **zero** changes to serve `r=1`, `r=4`, or `r=16`!
+  - Each exported sampler checkpoint has the same layout as a standard fixed-rank LoRA adapter, so no changes are needed in the inference/sampling fleet.
 
-## Verifying Worker Parity Locally
+## Local Parity Check
 
-`tests/test_tinker_stack.py` verifies that `TinkerWorkerRuntime` (`src/qdylora/tinker/worker_ref.py`) driven by `TinkerNestedDriver` (`src/qdylora/tinker/client.py`) reproduces `qdylora.peft` losses, per-rank step clocks, and exported prefix adapters to `< 1e-7` across both 2D linear layers and 3D MoE expert stacks.
+`tests/test_tinker_stack.py` checks that `TinkerWorkerRuntime` (`src/qdylora/tinker/worker_ref.py`) driven by `TinkerNestedDriver` (`src/qdylora/tinker/client.py`) matches `qdylora.peft` losses, per-rank step clocks, and exported prefix tensors to `< 1e-7` across 2D linear layers and 3D MoE expert stacks.

@@ -3,19 +3,19 @@
 At each optimizer step the trainer samples an active prefix rank ``b`` from a schedule (e.g. ``{1, 2, 4, 8, 16}``)
 and masks every LoRA module to its first ``b`` rank components:
 
-* **2D Linear LoRA (`nn.Linear`)**: ``RankGate`` registers a forward hook on ``lora_A`` that multiplies the
+* 2D Linear LoRA (`nn.Linear`): ``RankGate`` registers a forward hook on ``lora_A`` that multiplies the
   ``R``-dimensional intermediate code by a cached 0/1 prefix mask ``arange(R) < b``.
-* **3D MoE Expert Stacks (`target_parameters`)**: PEFT applies stacked expert LoRAs (``lora_A`` ``(E*R, in)``
+* 3D MoE Expert Stacks (`target_parameters`): PEFT applies stacked expert LoRAs (``lora_A`` ``(E*R, in)``
   expert-major, ``lora_B`` ``(out, R*E)`` rank-major) via weight parametrization rather than calling ``lora_A``
   as a module, so ``RankGate`` registers a ``torch.nn.utils.parametrize`` row gate on ``lora_A.weight``.
 
-**Why constant ``alpha / R`` scaling matters (vs. original DyLoRA)**:
+Constant ``alpha / R`` scaling vs. original DyLoRA:
 Original DyLoRA (Valipour et al., 2022) rescales by ``alpha / b`` at active rank ``b`` and updates only single index
 ``b``. Rescaling by ``alpha / b`` makes the effective weight of prefix ``[0, r)`` depend on which rank ``b`` is active,
-breaking standalone prefix equivalence unless layers are re-calibrated. Here, the training scale is held **constant at
-``alpha / R``** across every truncation ``b``, while ``MaskedAdamW`` freezes inactive components' weights, moments,
-and bias-correction clocks. Consequently, a forward pass with ``gate.set(r)`` is **mathematically identical** to a
-standalone rank-``r`` PEFT adapter whose ``B`` has ``alpha / R`` folded in (with ``lora_alpha = r``).
+breaking prefix equivalence unless layers are re-calibrated. Here, the training scale is held constant at
+``alpha / R`` across every truncation ``b``, while ``MaskedAdamW`` freezes inactive components' weights, moments,
+and bias-correction clocks. A forward pass with ``gate.set(r)`` therefore computes the same function as a
+rank-``r`` PEFT adapter whose ``B`` has ``alpha / R`` folded in (with ``lora_alpha = r``).
 """
 
 from __future__ import annotations
