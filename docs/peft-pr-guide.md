@@ -4,7 +4,7 @@
 
 ## Design Summary
 
-Sweeping or serving adapters across ranks $r \in \{1, 2, 4, 8, 16\}$ in stock `peft` normally requires $K$ separate training runs. Original DyLoRA (Valipour et al., 2022) rescaled by $\alpha / b$ at sampled rank $b$ and updated only index $b$, which makes the effective scale of prefix components $[0, r)$ depend on $b$ and leaves intermediate ranks untrained when sampling a sparse rank grid.
+Sweeping or serving adapters across ranks $r \in \{1, 2, 4, 8, 16\}$ in stock `peft` normally requires $K$ separate training runs. Original DyLoRA ([Valipour et al., 2022](https://arxiv.org/abs/2210.07558)) rescaled by $\alpha / b$ at sampled rank $b$ and updated only index $b$, which makes the effective scale of prefix components $[0, r)$ depend on $b$ and leaves intermediate ranks untrained when sampling a sparse rank grid.
 
 `qdylora.peft` makes every prefix a valid `peft` adapter without post-hoc recalibration:
 
