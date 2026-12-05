@@ -98,11 +98,12 @@ export_prefixes(gate, Path("./exports"), levels=(1, 2, 4, 8, 16))
 
 ## References
 
-`qdylora` builds on LoRA, quantized-base LoRA finetuning, and nested-prefix training:
+`qdylora` was built for AnyAlignment's low-rank alignment experiments in [The Shoggoth's Mask](https://blog.anyalignment.ai/2026/11/28/the-shoggoths-mask.html) and builds on:
 
 - Edward J. Hu et al. (2021), [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685) (`arXiv:2106.09685`).
-- Mojtaba Valipour, Mehdi Rezagholizadeh, Ivan Kobyzev, and Ali Ghodsi (2022), [DyLoRA: Parameter-Efficient Tuning of Pre-trained Models using Dynamic Search-Free Low-Rank Adaptation](https://arxiv.org/abs/2210.07558) (`arXiv:2210.07558`). `qdylora` differs from Valipour et al. by holding the scaling factor constant at $\alpha / R$ rather than $\alpha / b$ and updating the active prefix $[0, b)$ with per-rank AdamW step counters (`MaskedAdamW`), so each truncated prefix exports directly as a standard `peft` adapter without recalibration.
-- Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, and Luke Zettlemoyer (2023), [QLoRA: Efficient Finetuning of Quantized LLMs](https://arxiv.org/abs/2305.14314) (`arXiv:2305.14314`). Rather than NF4 weight-only dequantization to BF16, `qdylora.fused` runs frozen base linear layers in hardware NVFP4 or FP8 Tensor Core GEMMs across both forward and backward passes.
+- Mojtaba Valipour, Mehdi Rezagholizadeh, Ivan Kobyzev, and Ali Ghodsi (2022), [DyLoRA: Parameter-Efficient Tuning of Pre-trained Models using Dynamic Search-Free Low-Rank Adaptation](https://arxiv.org/abs/2210.07558) (`arXiv:2210.07558`).
+- Tim Dettmers, Artidoro Pagnoni, Ari Holtzman, and Luke Zettlemoyer (2023), [QLoRA: Efficient Finetuning of Quantized LLMs](https://arxiv.org/abs/2305.14314) (`arXiv:2305.14314`).
+- Hossein Rajabzadeh et al. (2024), [QDyLoRA: Quantized Dynamic Low-Rank Adaptation for Efficient Large Language Model Tuning](https://arxiv.org/abs/2402.10462) (`arXiv:2402.10462`). Unlike Valipour et al. and Rajabzadeh et al., this implementation holds the scaling factor constant at $\alpha / R$ rather than $\alpha / b$, updates the active prefix $[0, b)$ with per-rank AdamW step counters (`MaskedAdamW`) so truncated prefixes export directly as standard `peft` adapters without recalibration, and runs frozen base linear layers in hardware NVFP4 or FP8 Tensor Core GEMMs across both forward and backward passes rather than NF4 weight-only dequantization.
 - Aditya Kusupati et al. (2022), [Matryoshka Representation Learning](https://arxiv.org/abs/2205.13147) (`arXiv:2205.13147`).
 
 ## License
